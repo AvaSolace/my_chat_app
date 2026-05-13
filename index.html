@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Pen Pals - Fantasy Edition</title>
+
+<script src="https://unpkg.com/pocketbase/dist/pocketbase.umd.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Cinzel+Decorative&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+    margin:0;
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    background:#1a110a;
+    color:#2c1e14;
+    font-family:'Lucida Handwriting', cursive;
+}
+
+#login-screen{
+    position:fixed;
+    inset:0;
+    background:#1a110a;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    z-index:999;
+}
+
+.login-box{
+    width:300px;
+    background:#f4e4bc;
+    border:3px solid #8b5a2b;
+    border-radius:12px;
+    padding:30px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    box-shadow:0 0 25px black;
+}
+
+#main-app{
+    display:none;
+    flex-direction:column;
+    height:100vh;
+}
+
+header{
+    background:#5d3a1a;
+    color:#f4e4bc;
+    padding:12px 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:3px solid #3d2b1f;
+}
+
+#chat{
+    flex:1;
+    overflow-y:auto;
+    padding:20px;
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+    background:#f4e4bc;
+    box-shadow: inset 0 0 50px rgba(0,0,0,0.4);
+}
+
+.msg-container{
+    display:flex;
+    flex-direction:column;
+    max-width:85%;
+}
+
+.me{
+    align-self:flex-end;
+}
+
+.other{
+    align-self:flex-start;
+}
+
+.sender-name{
+    font-size:13px;
+    margin-bottom:3px;
+    font-weight:bold;
+    color:#5d3a1a;
+}
+
+.msg-bubble{
+    background:rgba(255,252,240,0.9);
+    border:1px solid #d4c39e;
+    border-radius:25px 5px 25px 5px;
+    padding:12px 18px;
+    box-shadow:3px 3px 6px rgba(0,0,0,0.15);
+    word-wrap:break-word;
+    font-size:18px;
+}
+
+.me .msg-bubble{
+    border-radius:5px 25px 5px 25px;
+    background:rgba(249,241,215,0.95);
+}
+
+.timestamp{
+    margin-top:6px;
+    font-size:11px;
+    opacity:0.6;
+    text-align:right;
+}
+
+.input-area{
+    background:#2c1e14;
+    padding:15px;
+    display:flex;
+    gap:10px;
+}
+
+#msgInp{
+    flex:1;
+    padding:12px;
+    border:none;
+    outline:none;
+    border-radius:6px;
+    font-size:17px;
+    background:#f4e4bc;
+    font-family:inherit;
+}
+
+.btn{
+    border:none;
+    cursor:pointer;
+    padding:10px 15px;
+    border-radius:6px;
+    background:#8b5a2b;
+    color:#f4e4bc;
+    font-weight:bold;
+    font-family:inherit;
+}
+
+.btn:disabled{
+    opacity:0.5;
+    cursor:not-allowed;
+}
+
+#settingsModal{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.75);
+    justify-content:center;
+    align-items:center;
+    z-index:1000;
+}
+
+.modal-box{
+    width:320px;
+    max-height:85vh;
+    overflow-y:auto;
+    background:#f4e4bc;
+    border-radius:12px;
+    border:3px solid #8b5a2b;
+    padding:20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+}
+
+.input-field{
+    padding:8px;
+    border-radius:4px;
+    border:1px solid #8b5a2b;
+    background:#fffcf0;
+    font-family:inherit;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="login-screen">
+
+    <div class="login-box">
+
+        <h2>📜 Pen Pals</h2>
+
+        <input type="text" id="emailInp" placeholder="Messenger ID">
+
+        <input type="password" id="passInp" placeholder="Secret Key">
+
+        <button class="btn" onclick="login(event)">Open Scroll</button>
+
+    </div>
+
+</div>
+
+<div id="main-app">
+
+    <header>
+
+        <div style="display:flex; align-items:center; gap:12px;">
+
+            <div style="width:42px;height:42px;background:#8b5a2b;border:2px solid #f4e4bc;border-radius:50%;display:flex;justify-content:center;align-items:center;font-size:22px;">
+                ✒️
+            </div>
+
+            <h1 style="margin:0;">Pen Pals</h1>
+
+        </div>
+
+        <div style="display:flex; gap:8px;">
+
+            <button class="btn" onclick="openSettings()">⚙️</button>
+
+            <button class="btn" onclick="location.reload()" style="background:#4a0e0e;">
+                X
+            </button>
+
+        </div>
+
+    </header>
+
+    <div id="chat"></div>
+
+    <div class="input-area">
+
+        <input
+            type="text"
+            id="msgInp"
+            placeholder="Write your decree..."
+            onkeypress="if(event.key==='Enter') send(event)"
+        >
+
+        <button class="btn" onclick="send(event)">
+            Send
+        </button>
+
+    </div>
+
+</div>
+
+<div id="settingsModal">
+
+    <div class="modal-box">
+
+        <h2>Scroll Settings</h2>
+
+        <h3>Visual Style</h3>
+
+        <label>Paper Tint:</label>
+
+        <input
+            type="color"
+            onchange="updateSettings('chatBg', this.value)"
+        >
+
+        <label>Font Script:</label>
+
+        <select
+            class="input-field"
+            onchange="updateSettings('fontFamily', this.value)"
+        >
+
+            <option value="'Lucida Handwriting', cursive">
+                Default
+            </option>
+
+            <option value="'MedievalSharp', cursive">
+                Medieval
+            </option>
+
+            <option value="'Cinzel Decorative', serif">
+                Cinzel
+            </option>
+
+        </select>
+
+        <h3>Identity</h3>
+
+        <label>Character Name:</label>
+
+        <div style="display:flex; gap:5px;">
+
+            <input
+                type="text"
+                id="charNameInp"
+                class="input-field"
+                style="flex:1;"
+            >
+
+            <button class="btn" onclick="autoAssignTitle()">
+                ✨ Title
+            </button>
+
+        </div>
+
+        <label>New Secret Key:</label>
+
+        <input
+            type="password"
+            id="newPassInp"
+            class="input-field"
+            placeholder="Leave blank to keep current"
+        >
+
+        <button
+            class="btn"
+            onclick="saveAccountChanges()"
+            style="background:#5d3a1a;"
+        >
+            Update Identity
+        </button>
+
+        <button
+            class="btn"
+            onclick="resetSettings()"
+            style="background:#4a0e0e;"
+        >
+            Reset Visuals
+        </button>
+
+        <button class="btn" onclick="closeSettings()">
+            Close
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+const API_BASE = "http://127.0.0.1:8090";
+
+let currentUserId = "";
+let authToken = "";
+let currentUsername = "";
+let msgInterval = null;
+
+const titles = [
+    "Brave",
+    "Shadow",
+    "Wise",
+    "Cursed",
+    "Eternal",
+    "Bold",
+    "Wanderer",
+    "Iron-Hearted"
+];
+
+function escapeHtml(text){
+
+    const div = document.createElement("div");
+
+    div.innerText = text;
+
+    return div.innerHTML;
+}
+
+async function login(event){
+    let pb;
+
+function startRealtime() {
+
+    pb = new PocketBase(API_BASE);
+
+    pb.authStore.save(authToken, currentUserId);
+
+    pb.collection('messages').subscribe('*', function(e) {
+
+        getMsgs(); // refresh instantly when someone sends a message
+
+    });
+}
+
+    const email =
+        document.getElementById("emailInp").value;
+
+    const pass =
+        document.getElementById("passInp").value;
+
+    const btn = event.target;
+
+    btn.disabled = true;
+
+    try{
+
+        const res = await fetch(
+            `${API_BASE}/api/collections/users/auth-with-password`,
+            {
+                method:"POST",
+
+                headers:{
+                    "Content-Type":"application/json"
+                },
+
+                body:JSON.stringify({
+                    identity:email,
+                    password:pass
+                })
+            }
+        );
+
+        const data = await res.json();
+
+        if(res.ok){
+
+            currentUserId = data.record.id;
+
+            authToken = data.token;
+
+            currentUsername =
+                data.record.username || email;
+
+            document.getElementById("charNameInp").value =
+                currentUsername;
+
+            document.getElementById("login-screen").style.display =
+                "none";
+
+            document.getElementById("main-app").style.display =
+                "flex";
+
+            if(data.record.chatBg){
+                applyBg(data.record.chatBg);
+            }
+
+            if(data.record.fontFamily){
+                applyFontFamily(data.record.fontFamily);
+            }
+
+            getMsgs();
+         startRealtime();
+            if(msgInterval){
+                clearInterval(msgInterval);
+            }
+
+           function startRealtime() {
+
+    const pb = new PocketBase(API_BASE);
+
+    pb.authStore.save(authToken, currentUserId);
+
+    pb.collection('messages').subscribe('*', function(e) {
+
+        getMsgs(); // refresh messages instantly
+
+    });
+}
+
+        }else{
+
+            alert("The key does not fit!");
+        }
+
+    }catch(err){
+
+        console.error(err);
+
+        alert("Server Dragon is sleeping.");
+    }
+
+    btn.disabled = false;
+}
+
+function autoAssignTitle(){
+
+    const input =
+        document.getElementById("charNameInp");
+
+    let baseName = input.value;
+
+    if(baseName.includes(" The ")){
+        baseName = baseName.split(" The ")[0];
+    }
+
+    if(!baseName.trim()){
+        baseName = "Traveler";
+    }
+
+    const random =
+        titles[Math.floor(Math.random() * titles.length)];
+
+    input.value =
+        `${baseName} The ${random}`;
+}
+
+async function saveAccountChanges(){
+
+    const newName =
+        document.getElementById("charNameInp")
+        .value
+        .trim();
+
+    const newPass =
+        document.getElementById("newPassInp")
+        .value;
+
+    if(!newName){
+
+        alert("Choose a character name!");
+
+        return;
+    }
+
+    const payload = {
+        username:newName
+    };
+
+    if(newPass){
+
+        if(newPass.length < 8){
+
+            alert("Password too short!");
+
+            return;
+        }
+
+        payload.password = newPass;
+
+        payload.passwordConfirm = newPass;
+    }
+
+    try{
+
+       const res = await fetch(
+    `${API_BASE}/api/collections/users/records/${currentUserId}`,
+    {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${authToken}`
+        },
+        body: JSON.stringify(payload)
+    }
+);
+
+const data = await res.json();
+
+console.log("PocketBase response:", data);
+
+if (!res.ok) {
+
+    const errorData = await res.json();
+
+    console.log("PocketBase error:", errorData);
+
+    alert(errorData.message || "Update failed!");
+
+    return;
+}
+
+    }catch(err){
+
+        console.error(err);
+
+        alert("Server error!");
+    }
+}
+
+async function send(event){
+
+    const inp =
+        document.getElementById("msgInp");
+
+    const btn = event.target;
+
+    if(!inp.value.trim()) return;
+
+    if(inp.value.length > 500){
+
+        alert("Message too long!");
+
+        return;
+    }
+
+    btn.disabled = true;
+
+    try{
+
+        await fetch(
+            `${API_BASE}/api/collections/messages/records`,
+            {
+                method:"POST",
+
+                headers:{
+                    "Content-Type":"application/json",
+                    "Authorization":`Bearer ${authToken}`
+                },
+
+                body: JSON.stringify({
+    username: currentUsername,
+    sender_name: currentUsername,
+    text: inp.value,
+    timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+    })
+})
+            }
+        );
+
+        inp.value = "";
+
+        getMsgs();
+
+    }catch(err){
+
+        console.error(err);
+
+        alert("Pigeon lost!");
+    }
+
+    btn.disabled = false;
+}
+
+async function getMsgs(){
+
+    try{
+
+        const res = await fetch(
+            `${API_BASE}/api/collections/messages/records?sort=created`
+        );
+
+        const data = await res.json();
+
+        renderMessages(data.items || []);
+
+    }catch(err){
+
+        console.error(err);
+    }
+}
+
+function renderMessages(messages){
+
+    const chat =
+        document.getElementById("chat");
+
+    const isAtBottom =
+        chat.scrollTop + chat.clientHeight
+        >= chat.scrollHeight - 50;
+
+    chat.innerHTML =
+        messages.map(m => {
+
+            const side =
+                m.username === currentUsername
+                ? "me"
+                : "other";
+
+            return `
+                <div class="msg-container ${side}">
+
+                    <div class="sender-name">
+                        ${escapeHtml(m.sender_name || m.username)}
+                    </div>
+
+                    <div class="msg-bubble">
+
+                        <div>
+                            ${escapeHtml(m.text)}
+                        </div>
+
+                        <div class="timestamp">
+                            ${m.timestamp || ""}
+                        </div>
+
+                    </div>
+
+                </div>
+            `;
+        }).join("");
+
+    if(isAtBottom){
+
+        chat.scrollTop =
+            chat.scrollHeight;
+    }
+}
+
+function openSettings(){
+
+    document.getElementById("settingsModal").style.display =
+        "flex";
+}
+
+function closeSettings(){
+
+    document.getElementById("settingsModal").style.display =
+        "none";
+}
+
+function applyBg(color){
+
+    document.getElementById("chat").style.backgroundColor =
+        color;
+}
+
+function applyFontFamily(font){
+
+    document.body.style.fontFamily =
+        font;
+}
+
+async function updateSettings(field, value){
+
+    try{
+
+        await fetch(
+            `${API_BASE}/api/collections/users/records/${currentUserId}`,
+            {
+                method:"PATCH",
+
+                headers:{
+                    "Content-Type":"application/json",
+                    "Authorization":`Bearer ${authToken}`
+                },
+
+                body:JSON.stringify({
+                    [field]:value
+                })
+            }
+        );
+
+        if(field === "chatBg"){
+            applyBg(value);
+        }
+
+        if(field === "fontFamily"){
+            applyFontFamily(value);
+        }
+
+    }catch(err){
+
+        console.error(err);
+    }
+}
+
+async function resetSettings(){
+
+    const bg = "#f4e4bc";
+
+    const font =
+        "'Lucida Handwriting', cursive";
+
+    applyBg(bg);
+
+    applyFontFamily(font);
+
+    await updateSettings("chatBg", bg);
+
+    await updateSettings("fontFamily", font);
+}
+
+</script>
+
+</body>
+
+</html>
